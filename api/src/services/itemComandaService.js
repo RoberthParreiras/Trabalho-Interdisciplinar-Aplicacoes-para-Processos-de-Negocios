@@ -1,5 +1,6 @@
 import prisma from "../infra/db/prisma.js";
 import { itemComandaParse } from "../domain/itemComandaDomain.js";
+import { validarComandaAberta } from "./comandaService.js";
 
 async function listarItensComanda() {
     try {
@@ -23,11 +24,12 @@ async function criarItemComanda(itemComanda) {
     const itemComandaParsed = itemComandaParse(itemComanda);
 
     try {
+        await validarComandaAberta(itemComandaParsed.idComanda);
         return await prisma.itemComanda.create({
             data: itemComandaParsed
         });
     } catch (e) {
-        throw "Erro ao criar item da comanda";
+        throw e;
     }
 }
 
@@ -47,28 +49,39 @@ async function alterarItemComanda(itemComanda) {
     const itemComandaParsed = itemComandaParse(itemComanda);
 
     try {
+        await validarComandaAberta(itemComandaExiste.idComanda);
+        if (itemComandaParsed.idComanda !== itemComandaExiste.idComanda) {
+            await validarComandaAberta(itemComandaParsed.idComanda);
+        }
         return await prisma.itemComanda.update({
             where: { id: itemComanda.id },
             data: itemComandaParsed
         });
     } catch (e) {
-        throw "Erro ao alterar item da comanda";
+        throw e;
     }
 }
 
 async function deletarItemComanda(id) {
+    let itemComandaExiste;
+
     try {
-        const itemComandaExiste = await prisma.itemComanda.findUnique({
+        itemComandaExiste = await prisma.itemComanda.findUnique({
             where: { id }
         });
+    } catch (e) {
+        throw "Erro ao procurar item da comanda";
+    }
 
-        if (!itemComandaExiste) return null;
+    if (!itemComandaExiste) return null;
 
+    try {
+        await validarComandaAberta(itemComandaExiste.idComanda);
         return await prisma.itemComanda.delete({
             where: { id }
         });
     } catch (e) {
-        throw "Erro ao deletar item da comanda";
+        throw e;
     }
 }
 

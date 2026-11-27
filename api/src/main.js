@@ -7,6 +7,7 @@ import estoqueRouter from "./controllers/estoqueController.js";
 import usuarioRouter from "./controllers/usuarioController.js";
 import itemComandaRouter from "./controllers/itemComandaController.js";
 import cardapioRouter from "./controllers/cardapioController.js";
+import comandaRouter from "./controllers/comandaController.js";
 
 
 const app = express();
@@ -26,6 +27,7 @@ app.use("/fiados", fiadoRouter);
 app.use("/estoques", estoqueRouter);
 app.use("/usuarios", usuarioRouter);
 app.use("/itens-comanda", itemComandaRouter);
+app.use("/comandas", comandaRouter);
 app.use("/cardapios", cardapioRouter);
 
 app.listen(3000, () => {

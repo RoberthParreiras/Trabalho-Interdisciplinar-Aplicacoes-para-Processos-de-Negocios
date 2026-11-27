@@ -36,7 +36,7 @@ router.post('/', async (req, res) => {
         res.status(201).json(itemComandaCriado);
     } catch (e) {
         if (e instanceof Error) {
-            return res.status(400).json({ mensagem: e.message });
+            return res.status(e.statusCode || 400).json({ mensagem: e.message });
         }
 
         res.status(500).json({ mensagem: e });
@@ -60,7 +60,7 @@ router.put('/:id', async (req, res) => {
         res.json(itemComandaAlterado);
     } catch (e) {
         if (e instanceof Error) {
-            return res.status(400).json({ mensagem: e.message });
+            return res.status(e.statusCode || 400).json({ mensagem: e.message });
         }
 
         res.status(500).json({ mensagem: e });
@@ -68,13 +68,21 @@ router.put('/:id', async (req, res) => {
 });
 
 router.delete('/:id', async (req, res) => {
-    const itemComandaDeletado = await deletarItemComanda(req.params.id);
+    try {
+        const itemComandaDeletado = await deletarItemComanda(req.params.id);
 
-    if (!itemComandaDeletado) {
-        return res.status(404).json({ mensagem: "Item da comanda não encontrado" });
+        if (!itemComandaDeletado) {
+            return res.status(404).json({ mensagem: "Item da comanda não encontrado" });
+        }
+
+        res.json({ mensagem: "Item da comanda removido com sucesso" });
+    } catch (e) {
+        if (e instanceof Error) {
+            return res.status(e.statusCode || 500).json({ mensagem: e.message });
+        }
+
+        res.status(500).json({ mensagem: "Erro ao remover item da comanda." });
     }
-
-    res.json({ mensagem: "Item da comanda removido com sucesso" });
 });
 
 export default router;

@@ -1,6 +1,6 @@
 import { Pencil, Trash2, ReceiptText } from "lucide-react";
 
-export function ItemComandaCard({ item, onEdit, onDelete }) {
+export function ItemComandaCard({ item, onEdit, onDelete, readOnly = false }) {
   const quantidade = Number(item.quantidade);
   const precoUnitario = Number(item.precoUnitario);
   const total = quantidade * precoUnitario;
@@ -26,24 +26,26 @@ export function ItemComandaCard({ item, onEdit, onDelete }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={() => onEdit(item)}
-            className="p-1.5 hover:bg-[#EADCC8] rounded-md transition"
-            title="Editar item da comanda"
-          >
-            <Pencil size={18} />
-          </button>
-          <button
-            type="button"
-            onClick={() => onDelete(item)}
-            className="p-1.5 hover:bg-red-100 hover:text-red-700 rounded-md transition"
-            title="Excluir item da comanda"
-          >
-            <Trash2 size={18} />
-          </button>
-        </div>
+        {!readOnly && (
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => onEdit(item)}
+              className="p-1.5 hover:bg-[#EADCC8] rounded-md transition"
+              title="Editar item da comanda"
+            >
+              <Pencil size={18} />
+            </button>
+            <button
+              type="button"
+              onClick={() => onDelete(item)}
+              className="p-1.5 hover:bg-red-100 hover:text-red-700 rounded-md transition"
+              title="Excluir item da comanda"
+            >
+              <Trash2 size={18} />
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="mt-3 pt-3 border-t border-[#F0E4D4] grid grid-cols-3 gap-2">

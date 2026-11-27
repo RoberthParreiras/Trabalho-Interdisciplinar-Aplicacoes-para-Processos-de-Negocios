@@ -8,13 +8,20 @@ Este guia explica como configurar, instalar e executar esta aplicação na sua m
 api/                    # Backend (Express, Prisma ORM, autenticação JWT via cookie)
 ├── prisma/             # Schema do banco de dados (schema.prisma) e script de seed (seed.js)
 ├── src/
-│   ├── controllers/    # Rotas HTTP (categoria, estoque, fiado, itemComanda, usuario)
+│   ├── controllers/    # Rotas HTTP (categoria, estoque, fiado, comanda, itemComanda, usuario)
 │   ├── domain/         # Regras de domínio, validações e testes unitários
 │   ├── infra/          # Conexão Prisma e middleware de autenticação
 │   ├── services/       # Regras de negócio e acesso a dados
 │   └── main.js         # Ponto de entrada da API
 └── .env.example        # Modelo de variáveis de ambiente
 ```
+
+## Comandas
+
+A gestão de comandas usa o modelo `Comanda` do Prisma. A API em `/comandas`
+permite listar, abrir, consultar, finalizar e excluir comandas vazias. O total e
+a quantidade de itens são calculados a partir de `ItemComanda`; use
+`/itens-comanda` para gerenciar os produtos associados.
 
 ## Pré-requisitos
 

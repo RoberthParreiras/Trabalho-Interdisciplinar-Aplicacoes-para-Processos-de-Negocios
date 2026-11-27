@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Search, X } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
 import { ItemComandaCard } from "../components/ItemComandaCard";
 
 const API_URL = "http://localhost:3000";
@@ -11,8 +12,30 @@ const formularioInicial = {
   precoUnitario: "",
 };
 
+async function requisitarItensEComandas() {
+  const [resItens, resComandas] = await Promise.all([
+    fetch(`${API_URL}/itens-comanda/`, { credentials: "include" }),
+    fetch(`${API_URL}/comandas/`, { credentials: "include" }),
+  ]);
+  const [itens, comandas] = await Promise.all([
+    resItens.json(),
+    resComandas.json(),
+  ]);
+
+  if (!resItens.ok) {
+    throw new Error(itens.mensagem || "Não foi possível carregar os itens da comanda.");
+  }
+  if (!resComandas.ok) {
+    throw new Error(comandas.mensagem || "Não foi possível carregar as comandas.");
+  }
+
+  return { itens, comandas };
+}
+
 export default function ItensComanda() {
+  const [searchParams] = useSearchParams();
   const [itens, setItens] = useState([]);
+  const [comandas, setComandas] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [modalAberto, setModalAberto] = useState(false);
   const [modalExcluir, setModalExcluir] = useState(false);
@@ -29,16 +52,9 @@ export default function ItensComanda() {
       setCarregando(true);
       setErro("");
 
-      const res = await fetch(`${API_URL}/itens-comanda/`, {
-        credentials: "include",
-      });
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.mensagem || "Não foi possível carregar os itens da comanda.");
-      }
-
-      setItens(data);
+      const dados = await requisitarItensEComandas();
+      setItens(dados.itens);
+      setComandas(dados.comandas);
     } catch (error) {
       setErro(error.message || "Erro ao carregar os itens da comanda.");
     } finally {
@@ -47,7 +63,27 @@ export default function ItensComanda() {
   }
 
   useEffect(() => {
-    carregarItens();
+    let ativo = true;
+
+    requisitarItensEComandas()
+      .then(({ itens: dadosItens, comandas: dadosComandas }) => {
+        if (ativo) {
+          setItens(dadosItens);
+          setComandas(dadosComandas);
+        }
+      })
+      .catch((error) => {
+        if (ativo) {
+          setErro(error.message || "Erro ao carregar os itens da comanda.");
+        }
+      })
+      .finally(() => {
+        if (ativo) setCarregando(false);
+      });
+
+    return () => {
+      ativo = false;
+    };
   }, []);
 
   const itensFiltrados = useMemo(() => {
@@ -69,14 +105,34 @@ export default function ItensComanda() {
   );
 
   function abrirModalCriacao() {
+    const comandaDaUrl = searchParams.get("comanda");
+    const comandaInicial =
+      comandas.find(
+        (comanda) =>
+          comanda.id === comandaDaUrl && comanda.status === "ABERTA",
+      ) ?? comandas.find((comanda) => comanda.status === "ABERTA");
+
     setModoEdicao(false);
     setItemSelecionado(null);
-    setFormulario(formularioInicial);
-    setErro("");
+    setFormulario({
+      ...formularioInicial,
+      idComanda: comandaInicial?.id ?? "",
+    });
+    setErro(
+      comandaInicial ? "" : "Abra uma comanda antes de adicionar itens.",
+    );
     setModalAberto(true);
   }
 
   function abrirModalEdicao(item) {
+    const comanda = comandas.find(
+      (itemComanda) => itemComanda.id === item.idComanda,
+    );
+    if (comanda?.status !== "ABERTA") {
+      setErro("Itens de comandas finalizadas não podem ser alterados.");
+      return;
+    }
+
     setModoEdicao(true);
     setItemSelecionado(item);
     setFormulario({
@@ -113,6 +169,17 @@ export default function ItensComanda() {
       formulario.precoUnitario === ""
     ) {
       setErro("Preencha todos os campos obrigatórios.");
+      return;
+    }
+
+    if (
+      !comandas.some(
+        (comanda) =>
+          comanda.id === formulario.idComanda &&
+          comanda.status === "ABERTA",
+      )
+    ) {
+      setErro("Selecione uma comanda aberta.");
       return;
     }
 
@@ -276,6 +343,10 @@ export default function ItensComanda() {
               item={item}
               onEdit={abrirModalEdicao}
               onDelete={abrirModalExclusao}
+              readOnly={
+                comandas.find((comanda) => comanda.id === item.idComanda)
+                  ?.status !== "ABERTA"
+              }
             />
           ))}
         </div>
@@ -312,15 +383,32 @@ export default function ItensComanda() {
               )}
 
               <div>
-                <label className="block text-xs font-bold text-[#4A3525] mb-1">ID da comanda</label>
-                <input
+                <label className="block text-xs font-bold text-[#4A3525] mb-1">Comanda aberta</label>
+                <select
                   name="idComanda"
                   value={formulario.idComanda}
                   onChange={alterarCampo}
-                  placeholder="UUID da comanda"
                   autoFocus
+                  required
                   className="w-full bg-[#E3D6C3] border border-[#BFAFA0] rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#C85327]"
-                />
+                >
+                  <option value="">Selecione uma comanda</option>
+                  {comandas
+                    .filter((comanda) => comanda.status === "ABERTA")
+                    .map((comanda) => (
+                      <option key={comanda.id} value={comanda.id}>
+                        Comanda #{String(comanda.numero_comanda).padStart(3, "0")}
+                      </option>
+                    ))}
+                </select>
+                {comandas.every((comanda) => comanda.status !== "ABERTA") && (
+                  <Link
+                    to="/comandas"
+                    className="mt-1 inline-block text-xs font-bold text-[#8A3D1C] underline"
+                  >
+                    Abrir uma comanda
+                  </Link>
+                )}
               </div>
 
               <div>

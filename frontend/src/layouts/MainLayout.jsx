@@ -10,6 +10,7 @@ import {
   Users,
   BookOpen,
   ClipboardList,
+  ReceiptText,
 } from "lucide-react";
 import { useAuth } from "../components/context/AuthContext";
 
@@ -103,11 +104,11 @@ export function MainLayout() {
       </main>
 
       {/* FOOTER NAVIGATION */}
-      <footer className="fixed bottom-0 left-0 right-0 bg-[#2E1A0F] text-[#EADCC8] py-2 px-6 flex items-center justify-around border-t border-[#4A2D19] z-30 shadow-lg">
+      <footer className="fixed bottom-0 left-0 right-0 bg-[#2E1A0F] text-[#EADCC8] py-2 px-3 flex items-center justify-start gap-5 overflow-x-auto border-t border-[#4A2D19] z-30 shadow-lg">
         <NavLink
           to="/categorias"
           className={({ isActive }) =>
-            `flex flex-col items-center gap-1 text-[11px] font-bold transition ${
+            `flex shrink-0 flex-col items-center gap-1 text-[11px] font-bold transition ${
               isActive ? "text-[#E67E22]" : "text-gray-400 hover:text-white"
             }`
           }
@@ -119,7 +120,7 @@ export function MainLayout() {
         <NavLink
           to="/estoques"
           className={({ isActive }) =>
-            `flex flex-col items-center gap-1 text-[11px] font-bold transition ${
+            `flex shrink-0 flex-col items-center gap-1 text-[11px] font-bold transition ${
               isActive ? "text-[#E67E22]" : "text-gray-400 hover:text-white"
             }`
           }
@@ -129,8 +130,20 @@ export function MainLayout() {
         </NavLink>
 
         <NavLink
+          to="/comandas"
+          className={({ isActive }) =>
+            `flex shrink-0 flex-col items-center gap-1 text-[10px] font-bold transition ${
+              isActive ? "text-[#E67E22]" : "text-gray-400 hover:text-white"
+            }`
+          }
+        >
+          <ReceiptText size={20} />
+          <span>Comandas</span>
+        </NavLink>
+
+        <NavLink
           to="/itens-comanda"
-          className={({ isActive }) => `flex flex-col items-center gap-1 text-[11px] font-bold transition ${
+          className={({ isActive }) => `flex shrink-0 flex-col items-center gap-1 text-[10px] font-bold transition ${
             isActive ? 'text-[#E67E22]' : 'text-gray-400 hover:text-white'
           }`}
         >
@@ -140,7 +153,7 @@ export function MainLayout() {
 
         <NavLink
           to="/usuarios"
-          className={({ isActive }) => `flex flex-col items-center gap-1 text-[11px] font-bold transition ${
+          className={({ isActive }) => `flex shrink-0 flex-col items-center gap-1 text-[11px] font-bold transition ${
             isActive ? 'text-[#E67E22]' : 'text-gray-400 hover:text-white'
           }`}
         >
@@ -151,7 +164,7 @@ export function MainLayout() {
         <NavLink
           to="/fiados"
           className={({ isActive }) =>
-            `flex flex-col items-center gap-1 text-[11px] font-bold transition ${
+            `flex shrink-0 flex-col items-center gap-1 text-[11px] font-bold transition ${
               isActive ? "text-[#E67E22]" : "text-gray-400 hover:text-white"
             }`
           }
@@ -171,7 +184,7 @@ export function MainLayout() {
         <NavLink
           to="/cardapio"
           className={({ isActive }) =>
-            `flex flex-col items-center gap-1 text-[11px] font-bold transition ${
+            `flex shrink-0 flex-col items-center gap-1 text-[11px] font-bold transition ${
               isActive ? "text-[#E67E22]" : "text-gray-400 hover:text-white"
             }`
           }
