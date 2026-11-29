@@ -1,6 +1,13 @@
 import { Pencil, Trash2, ReceiptText } from "lucide-react";
 
-export function ItemComandaCard({ item, onEdit, onDelete, readOnly = false }) {
+export function ItemComandaCard({
+  item,
+  produtoNome,
+  numeroComanda,
+  onEdit,
+  onDelete,
+  readOnly = false,
+}) {
   const quantidade = Number(item.quantidade);
   const precoUnitario = Number(item.precoUnitario);
   const total = quantidade * precoUnitario;
@@ -15,14 +22,13 @@ export function ItemComandaCard({ item, onEdit, onDelete, readOnly = false }) {
 
           <div className="min-w-0">
             <h3 className="font-bold text-[#1F1712] leading-tight">
-              Item da comanda
+              {produtoNome || "Produto removido do cardápio"}
             </h3>
-            <p className="text-xs text-gray-500 mt-1 break-all">
-              Comanda: {item.idComanda}
-            </p>
-            <p className="text-xs text-gray-500 mt-0.5 break-all">
-              Cardápio: {item.idCardapio}
-            </p>
+            {numeroComanda && (
+              <p className="text-xs text-gray-500 mt-1">
+                Comanda #{String(numeroComanda).padStart(3, "0")}
+              </p>
+            )}
           </div>
         </div>
 
@@ -40,7 +46,8 @@ export function ItemComandaCard({ item, onEdit, onDelete, readOnly = false }) {
               type="button"
               onClick={() => onDelete(item)}
               className="p-1.5 hover:bg-red-100 hover:text-red-700 rounded-md transition"
-              title="Excluir item da comanda"
+              title="Remover item da comanda"
+              aria-label={`Remover ${produtoNome || "item"} da comanda`}
             >
               <Trash2 size={18} />
             </button>

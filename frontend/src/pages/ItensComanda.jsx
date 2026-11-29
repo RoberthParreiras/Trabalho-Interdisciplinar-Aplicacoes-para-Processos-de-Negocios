@@ -13,13 +13,15 @@ const formularioInicial = {
 };
 
 async function requisitarItensEComandas() {
-  const [resItens, resComandas] = await Promise.all([
+  const [resItens, resComandas, resCardapios] = await Promise.all([
     fetch(`${API_URL}/itens-comanda/`, { credentials: "include" }),
     fetch(`${API_URL}/comandas/`, { credentials: "include" }),
+    fetch(`${API_URL}/cardapios/`, { credentials: "include" }),
   ]);
-  const [itens, comandas] = await Promise.all([
+  const [itens, comandas, cardapios] = await Promise.all([
     resItens.json(),
     resComandas.json(),
+    resCardapios.json(),
   ]);
 
   if (!resItens.ok) {
@@ -28,14 +30,18 @@ async function requisitarItensEComandas() {
   if (!resComandas.ok) {
     throw new Error(comandas.mensagem || "Não foi possível carregar as comandas.");
   }
+  if (!resCardapios.ok) {
+    throw new Error(cardapios.mensagem || "Não foi possível carregar o cardápio.");
+  }
 
-  return { itens, comandas };
+  return { itens, comandas, cardapios };
 }
 
 export default function ItensComanda() {
   const [searchParams] = useSearchParams();
   const [itens, setItens] = useState([]);
   const [comandas, setComandas] = useState([]);
+  const [cardapios, setCardapios] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [modalAberto, setModalAberto] = useState(false);
   const [modalExcluir, setModalExcluir] = useState(false);
@@ -55,6 +61,7 @@ export default function ItensComanda() {
       const dados = await requisitarItensEComandas();
       setItens(dados.itens);
       setComandas(dados.comandas);
+      setCardapios(dados.cardapios);
     } catch (error) {
       setErro(error.message || "Erro ao carregar os itens da comanda.");
     } finally {
@@ -66,10 +73,11 @@ export default function ItensComanda() {
     let ativo = true;
 
     requisitarItensEComandas()
-      .then(({ itens: dadosItens, comandas: dadosComandas }) => {
+      .then(({ itens: dadosItens, comandas: dadosComandas, cardapios: dadosCardapios }) => {
         if (ativo) {
           setItens(dadosItens);
           setComandas(dadosComandas);
+          setCardapios(dadosCardapios);
         }
       })
       .catch((error) => {
@@ -86,31 +94,51 @@ export default function ItensComanda() {
     };
   }, []);
 
+  const comandaDaUrl = searchParams.get("comanda");
+  const comandaEmFoco = comandas.find((comanda) => comanda.id === comandaDaUrl);
+  const cardapiosPorId = useMemo(
+    () => new Map(cardapios.map((produto) => [produto.id, produto])),
+    [cardapios],
+  );
+  const itensDaTela = useMemo(
+    () => comandaDaUrl
+      ? itens.filter((item) => item.idComanda === comandaDaUrl)
+      : itens,
+    [comandaDaUrl, itens],
+  );
+
   const itensFiltrados = useMemo(() => {
     const termo = searchTerm.trim().toLowerCase();
-    if (!termo) return itens;
+    if (!termo) return itensDaTela;
 
-    return itens.filter((item) =>
-      item.idComanda?.toLowerCase().includes(termo) ||
-      item.idCardapio?.toLowerCase().includes(termo)
-    );
-  }, [itens, searchTerm]);
+    return itensDaTela.filter((item) => {
+      const nomeProduto = cardapiosPorId.get(item.idCardapio)?.nome ?? "";
+      const numeroComanda = comandas.find(
+        (comanda) => comanda.id === item.idComanda,
+      )?.numero_comanda;
+      return (
+        nomeProduto.toLowerCase().includes(termo) ||
+        item.idCardapio?.toLowerCase().includes(termo) ||
+        String(numeroComanda ?? "").includes(termo)
+      );
+    });
+  }, [itensDaTela, searchTerm, cardapiosPorId, comandas]);
 
   const valorTotal = useMemo(
-    () => itens.reduce(
+    () => itensDaTela.reduce(
       (total, item) => total + (Number(item.quantidade) * Number(item.precoUnitario)),
       0,
     ),
-    [itens],
+    [itensDaTela],
   );
 
   function abrirModalCriacao() {
-    const comandaDaUrl = searchParams.get("comanda");
-    const comandaInicial =
-      comandas.find(
-        (comanda) =>
-          comanda.id === comandaDaUrl && comanda.status === "ABERTA",
-      ) ?? comandas.find((comanda) => comanda.status === "ABERTA");
+    const comandaInicial = comandaDaUrl
+      ? comandas.find(
+          (comanda) =>
+            comanda.id === comandaDaUrl && comanda.status === "ABERTA",
+        )
+      : comandas.find((comanda) => comanda.status === "ABERTA");
 
     setModoEdicao(false);
     setItemSelecionado(null);
@@ -119,7 +147,13 @@ export default function ItensComanda() {
       idComanda: comandaInicial?.id ?? "",
     });
     setErro(
-      comandaInicial ? "" : "Abra uma comanda antes de adicionar itens.",
+      !comandaInicial
+        ? comandaEmFoco
+          ? "Não é possível adicionar itens a uma comanda finalizada."
+          : "Abra uma comanda antes de adicionar itens."
+        : !cardapios.some((produto) => produto.disponivel !== false)
+          ? "Cadastre um produto disponível no cardápio antes de adicionar itens."
+          : "",
     );
     setModalAberto(true);
   }
@@ -155,7 +189,18 @@ export default function ItensComanda() {
 
   function alterarCampo(event) {
     const { name, value } = event.target;
-    setFormulario((prev) => ({ ...prev, [name]: value }));
+    setFormulario((prev) => {
+      if (name === "idCardapio") {
+        const produto = cardapiosPorId.get(value);
+        return {
+          ...prev,
+          idCardapio: value,
+          precoUnitario: produto ? String(produto.preco) : "",
+        };
+      }
+
+      return { ...prev, [name]: value };
+    });
   }
 
   async function salvarItem(event) {
@@ -276,10 +321,14 @@ export default function ItensComanda() {
               Itens da comanda
             </h1>
             <span className="text-sm font-semibold text-gray-600">
-              / ({itens.length})
+              / ({itensDaTela.length})
             </span>
           </div>
-          <p className="text-xs text-gray-600 mt-0.5">Produtos pedidos em cada comanda</p>
+          <p className="text-xs text-gray-600 mt-0.5">
+            {comandaEmFoco
+              ? `Itens da comanda #${String(comandaEmFoco.numero_comanda).padStart(3, "0")}`
+              : "Produtos pedidos em cada comanda"}
+          </p>
         </div>
 
         <button
@@ -294,7 +343,9 @@ export default function ItensComanda() {
       </div>
 
       <div className="bg-[#EADCC8] border border-[#D8C7B0] rounded-xl px-3 py-2 flex items-center justify-between">
-        <span className="text-xs font-bold text-[#4A3525]">TOTAL GERAL</span>
+        <span className="text-xs font-bold text-[#4A3525]">
+          {comandaEmFoco ? "TOTAL DA COMANDA" : "TOTAL GERAL"}
+        </span>
         <span className="font-mono font-bold text-[#668126]">
           R$ {valorTotal.toFixed(2).replace(".", ",")}
         </span>
@@ -307,7 +358,11 @@ export default function ItensComanda() {
         <div className="relative flex items-center">
           <input
             type="text"
-            placeholder="ID da comanda ou cardápio..."
+            placeholder={
+              comandaEmFoco
+                ? "Nome do produto..."
+                : "Nome do produto ou número da comanda..."
+            }
             value={searchTerm}
             onChange={(event) => setSearchTerm(event.target.value)}
             className="w-full bg-[#E3D6C3] border border-[#BFAFA0] rounded-xl px-3 py-2.5 pr-10 text-sm text-[#1F1712] focus:outline-none focus:ring-2 focus:ring-[#C85327] placeholder-gray-500"
@@ -329,10 +384,14 @@ export default function ItensComanda() {
       ) : itensFiltrados.length === 0 ? (
         <div className="bg-[#FCF8F2] border border-[#D8C7B0] rounded-2xl p-8 text-center">
           <p className="font-bold text-[#4A3525]">
-            {searchTerm ? "Nenhum item encontrado." : "Nenhum item cadastrado."}
+            {searchTerm
+              ? "Nenhum item encontrado."
+              : comandaEmFoco
+                ? "Esta comanda ainda não tem itens."
+                : "Nenhum item cadastrado."}
           </p>
           <p className="text-xs text-gray-500 mt-1">
-            Use o botão Adicionar item para cadastrar o primeiro.
+            Use o botão Adicionar item para escolher um produto do cardápio.
           </p>
         </div>
       ) : (
@@ -341,6 +400,11 @@ export default function ItensComanda() {
             <ItemComandaCard
               key={item.id}
               item={item}
+              produtoNome={cardapiosPorId.get(item.idCardapio)?.nome}
+              numeroComanda={
+                comandas.find((comanda) => comanda.id === item.idComanda)
+                  ?.numero_comanda
+              }
               onEdit={abrirModalEdicao}
               onDelete={abrirModalExclusao}
               readOnly={
@@ -390,6 +454,7 @@ export default function ItensComanda() {
                   onChange={alterarCampo}
                   autoFocus
                   required
+                  disabled={modoEdicao || Boolean(comandaDaUrl)}
                   className="w-full bg-[#E3D6C3] border border-[#BFAFA0] rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#C85327]"
                 >
                   <option value="">Selecione uma comanda</option>
@@ -412,14 +477,37 @@ export default function ItensComanda() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#4A3525] mb-1">ID do cardápio</label>
-                <input
+                <label className="block text-xs font-bold text-[#4A3525] mb-1">Produto do cardápio</label>
+                <select
                   name="idCardapio"
                   value={formulario.idCardapio}
                   onChange={alterarCampo}
-                  placeholder="UUID do item do cardápio"
+                  required
+                  disabled={salvando}
                   className="w-full bg-[#E3D6C3] border border-[#BFAFA0] rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#C85327]"
-                />
+                >
+                  <option value="">Selecione um produto</option>
+                  {cardapios
+                    .filter((produto) => produto.disponivel !== false)
+                    .map((produto) => (
+                      <option key={produto.id} value={produto.id}>
+                        {produto.nome} — R$ {Number(produto.preco).toFixed(2).replace(".", ",")}
+                      </option>
+                    ))}
+                  {modoEdicao &&
+                    formulario.idCardapio &&
+                    !cardapios.some(
+                      (produto) =>
+                        produto.id === formulario.idCardapio &&
+                        produto.disponivel !== false,
+                    ) && (
+                      <option value={formulario.idCardapio}>
+                        {cardapiosPorId.get(formulario.idCardapio)?.nome ??
+                          "Produto removido do cardápio"}
+                        {" (indisponível)"}
+                      </option>
+                    )}
+                </select>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -493,7 +581,7 @@ export default function ItensComanda() {
           <div className="w-full max-w-sm bg-[#FCF8F2] rounded-2xl border border-[#D8C7B0] shadow-2xl overflow-hidden">
             <div className="bg-[#2E1A0F] text-[#F5EBD7] px-4 py-3">
               <p className="text-[10px] uppercase tracking-widest text-[#F39C12] font-bold">Confirmação</p>
-              <h2 className="font-black text-lg">Excluir item da comanda</h2>
+              <h2 className="font-black text-lg">Remover item da comanda</h2>
             </div>
 
             <div className="p-4">
@@ -503,7 +591,12 @@ export default function ItensComanda() {
                 </div>
               )}
               <p className="text-sm text-[#4A3525]">
-                Deseja realmente excluir este item da comanda?
+                Deseja remover{" "}
+                <strong>
+                  {cardapiosPorId.get(itemSelecionado?.idCardapio)?.nome ??
+                    "este item"}
+                </strong>{" "}
+                da comanda?
               </p>
 
               <div className="flex gap-2 mt-4">
