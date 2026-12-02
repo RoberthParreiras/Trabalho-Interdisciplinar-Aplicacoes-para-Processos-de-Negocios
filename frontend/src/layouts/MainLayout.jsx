@@ -104,7 +104,7 @@ export function MainLayout() {
       </main>
 
       {/* FOOTER NAVIGATION */}
-      <footer className="fixed bottom-0 left-0 right-0 bg-[#2E1A0F] text-[#EADCC8] py-2 px-3 flex items-center justify-start gap-5 overflow-x-auto border-t border-[#4A2D19] z-30 shadow-lg">
+      <footer className="fixed bottom-0 left-0 right-0 bg-[#2E1A0F] text-[#EADCC8] py-2 px-6 flex items-center justify-around border-t border-[#4A2D19] z-30 shadow-lg">
         <NavLink
           to="/categorias"
           className={({ isActive }) =>
