@@ -7,17 +7,77 @@ REM ==========================================
 REM CONFIGURACAO
 REM ==========================================
 
-set "COMPOSE_FILE=docker-compose.yaml"
+set "COMPOSE_FILE=%~dp0docker-compose.yaml"
 set "PRISMA_MARKER=%~dp0api\.prisma-initialized"
 
 REM ==========================================
-REM INICIAR DOCKER
+REM CRIAR ARQUIVO .ENV
 REM ==========================================
 
 echo.
 echo ==========================================
 echo             SGB MAGAIVER
 echo ==========================================
+echo.
+
+if exist "%~dp0api\.env" goto instalar_backend
+
+echo Criando arquivo .env da API...
+
+if not exist "%~dp0api\.env.example" goto erro_env
+
+copy "%~dp0api\.env.example" "%~dp0api\.env" >nul
+
+if errorlevel 1 goto erro_env
+
+echo Arquivo .env criado!
+
+REM ==========================================
+REM INSTALAR DEPENDENCIAS DO BACKEND
+REM ==========================================
+
+:instalar_backend
+
+echo.
+echo Verificando dependencias do Backend...
+
+if exist "%~dp0api\node_modules\.bin\prisma.cmd" goto instalar_frontend
+
+echo Instalando dependencias da API...
+echo.
+
+cd /d "%~dp0api"
+call npm install
+
+if errorlevel 1 goto erro_npm
+
+REM ==========================================
+REM INSTALAR DEPENDENCIAS DO FRONTEND
+REM ==========================================
+
+:instalar_frontend
+
+echo.
+echo Verificando dependencias do Frontend...
+
+if exist "%~dp0frontend\node_modules\.bin\vite.cmd" goto iniciar_docker
+
+echo Instalando dependencias do Frontend...
+echo.
+
+cd /d "%~dp0frontend"
+call npm install
+
+if errorlevel 1 goto erro_npm
+
+REM ==========================================
+REM INICIAR DOCKER
+REM ==========================================
+
+:iniciar_docker
+
+cd /d "%~dp0"
+
 echo.
 echo Iniciando banco de dados...
 echo.
@@ -89,8 +149,6 @@ echo Inicializacao do Prisma concluida!
 echo Inicializacao concluida em %date% %time% > "%PRISMA_MARKER%"
 
 cd /d "%~dp0"
-
-goto prisma_concluido
 
 :prisma_concluido
 
@@ -164,8 +222,8 @@ echo.
 echo 1. SGB API
 echo 2. SGB Frontend
 echo.
-echo Para fechar, pressione o X no canto 
-echo superior direito em cada uma das janelas.
+echo Para fechar, pressione qualquer tecla
+echo em cada uma das janelas.
 echo.
 echo ==========================================
 
@@ -176,16 +234,31 @@ REM ==========================================
 REM TRATAMENTO DE ERROS
 REM ==========================================
 
+:erro_env
+echo.
+echo ERRO: Nao foi possivel criar o arquivo .env.
+echo Verifique se api\.env.example existe.
+pause
+goto fim
+
+:erro_npm
+echo.
+echo ERRO: Falha ao instalar as dependencias.
+echo Verifique a mensagem do npm acima.
+pause
+goto fim
+
 :erro_docker
 echo.
 echo ERRO: Nao foi possivel iniciar o Docker.
+echo Verifique o caminho do Docker Compose.
 pause
 goto fim
 
 :erro_mysql
 echo.
 echo ERRO: O MySQL nao ficou disponivel.
-echo Verifique o container e os logs do Docker.
+echo Verifique os logs do Docker.
 pause
 goto fim
 
@@ -193,7 +266,6 @@ goto fim
 echo.
 echo ERRO: Falha durante a inicializacao do Prisma.
 echo.
-echo Verifique a mensagem de erro acima.
 echo O arquivo de controle nao foi criado.
 echo A inicializacao sera tentada novamente
 echo na proxima execucao.
@@ -201,3 +273,4 @@ pause
 goto fim
 
 :fim
+exit /b
